@@ -1,0 +1,1218 @@
+openapi: 3.1.0
+info:
+  title: IRP System API
+  description: >
+    Internship Reporting Portal API for BISTEC Hearts Academy — tracks
+    interns (students), batches, tasks, submissions, attendance, daily
+    journal entries, mentor activity, and progress reporting.
+  version: 0.1.0
+  license:
+    name: UNLICENSED
+    identifier: UNLICENSED
+servers:
+  - url: http://127.0.0.1:4000
+    description: Local development
+
+security: []
+
+tags:
+  - name: Auth
+    description: Login, logout, and session identity.
+  - name: Batches
+    description: Internship cohorts.
+  - name: Students
+    description: Interns enrolled in the program.
+  - name: Tasks
+    description: Assignments given to interns.
+  - name: Submissions
+    description: Intern responses to tasks, reviewed by mentors.
+  - name: Attendance
+    description: Per-student daily attendance records.
+  - name: DailyEntries
+    description: Per-student daily journal entries.
+  - name: ActivityFeed
+    description: Recent activity across the program.
+  - name: Progress
+    description: Per-student monthly progress snapshots.
+
+paths:
+  /auth/login:
+    post:
+      operationId: login
+      tags: [Auth]
+      summary: Sign in with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            examples:
+              happyPath:
+                value:
+                  email: sarah@bistecglobal.com
+                  password: student123
+      responses:
+        '200':
+          description: Signed in — sets an httpOnly session cookie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+              examples:
+                happyPath:
+                  value:
+                    id: u1
+                    email: sarah@bistecglobal.com
+                    name: Sarah Johnson
+                    role: student
+                    studentId: s1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                errorPath:
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Invalid email or password
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [Auth]
+      summary: Sign out and clear the session cookie
+      security:
+        - CookieAuth: []
+      responses:
+        '204':
+          description: Signed out
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [Auth]
+      summary: Get the currently authenticated user
+      security:
+        - CookieAuth: []
+      responses:
+        '200':
+          description: The current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+              examples:
+                happyPath:
+                  value:
+                    id: u1
+                    email: sarah@bistecglobal.com
+                    name: Sarah Johnson
+                    role: student
+                    studentId: s1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /batches:
+    get:
+      operationId: listBatches
+      tags: [Batches]
+      summary: List all batches
+      responses:
+        '200':
+          description: Array of batches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Batch'
+              examples:
+                happyPath:
+                  summary: Two active batches
+                  value:
+                    - id: batch-a
+                      name: Batch A
+                      label: 'Batch A: Feb – Jul 2026'
+                      color: brand-blue
+                    - id: batch-b
+                      name: Batch B
+                      label: 'Batch B: Apr – Sep 2026'
+                      color: brand-teal
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /batches/{id}:
+    parameters:
+      - $ref: '#/components/parameters/BatchId'
+    get:
+      operationId: getBatch
+      tags: [Batches]
+      summary: Get a single batch
+      responses:
+        '200':
+          description: The batch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Batch'
+              examples:
+                happyPath:
+                  value:
+                    id: batch-a
+                    name: Batch A
+                    label: 'Batch A: Feb – Jul 2026'
+                    color: brand-blue
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /students:
+    get:
+      operationId: listStudents
+      tags: [Students]
+      summary: List all students
+      parameters:
+        - name: batchId
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by batch id
+      responses:
+        '200':
+          description: Array of students
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Student'
+              examples:
+                happyPath:
+                  value:
+                    - id: s1
+                      name: Aisha Perera
+                      initials: AP
+                      email: aisha.perera@example.com
+                      batchId: batch-a
+                      month: 3
+                      attendanceRate: 94
+                      completionRate: 88
+                      avgScore: 82
+                      status: active
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    post:
+      operationId: createStudent
+      tags: [Students]
+      summary: Enroll a new student
+      security:
+        - CookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentCreate'
+            examples:
+              happyPath:
+                value:
+                  name: Dilan Fernando
+                  email: dilan.fernando@example.com
+                  batchId: batch-a
+      responses:
+        '201':
+          description: Student created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+              examples:
+                happyPath:
+                  value:
+                    id: s11
+                    name: Dilan Fernando
+                    initials: DF
+                    email: dilan.fernando@example.com
+                    batchId: batch-a
+                    month: 1
+                    attendanceRate: 0
+                    completionRate: 0
+                    avgScore: 0
+                    status: active
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /students/{id}:
+    parameters:
+      - $ref: '#/components/parameters/StudentId'
+    get:
+      operationId: getStudent
+      tags: [Students]
+      summary: Get a single student
+      responses:
+        '200':
+          description: The student
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+              examples:
+                happyPath:
+                  value:
+                    id: s1
+                    name: Aisha Perera
+                    initials: AP
+                    email: aisha.perera@example.com
+                    batchId: batch-a
+                    month: 3
+                    attendanceRate: 94
+                    completionRate: 88
+                    avgScore: 82
+                    status: active
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: updateStudent
+      tags: [Students]
+      summary: Update a student
+      security:
+        - CookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentUpdate'
+            examples:
+              happyPath:
+                value:
+                  month: 4
+                  attendanceRate: 95
+      responses:
+        '200':
+          description: Updated student
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteStudent
+      tags: [Students]
+      summary: Remove a student
+      security:
+        - CookieAuth: []
+      responses:
+        '204':
+          description: Student deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /tasks:
+    get:
+      operationId: listTasks
+      tags: [Tasks]
+      summary: List all tasks
+      parameters:
+        - name: batchId
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Array of tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+              examples:
+                happyPath:
+                  value:
+                    - id: t1
+                      title: Onboarding Checklist
+                      description: Complete the onboarding checklist and submit signed forms.
+                      maxScore: 100
+                      weight: 20
+                      countsToEval: true
+                      dueDate: '2026-08-10'
+                      batchId: batch-a
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    post:
+      operationId: createTask
+      tags: [Tasks]
+      summary: Create a new task
+      security:
+        - CookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+            examples:
+              happyPath:
+                value:
+                  title: Mid-Program Presentation
+                  description: Present progress to mentors.
+                  maxScore: 50
+                  weight: 15
+                  countsToEval: true
+                  dueDate: '2026-09-01'
+                  batchId: batch-a
+      responses:
+        '201':
+          description: Task created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /tasks/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    get:
+      operationId: getTask
+      tags: [Tasks]
+      summary: Get a single task
+      responses:
+        '200':
+          description: The task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: updateTask
+      tags: [Tasks]
+      summary: Update a task
+      security:
+        - CookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskUpdate'
+      responses:
+        '200':
+          description: Updated task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteTask
+      tags: [Tasks]
+      summary: Delete a task
+      security:
+        - CookieAuth: []
+      responses:
+        '204':
+          description: Task deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /submissions:
+    get:
+      operationId: listSubmissions
+      tags: [Submissions]
+      summary: List all submissions
+      parameters:
+        - name: studentId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: taskId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/SubmissionStatus'
+      responses:
+        '200':
+          description: Array of submissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Submission'
+              examples:
+                happyPath:
+                  value:
+                    - id: sub1
+                      studentId: s1
+                      taskId: t1
+                      submittedAt: '2026-08-03T16:32:00Z'
+                      status: pending
+                      fileUrl: 'https://files.example.com/sub1.pdf'
+                      content: null
+                      score: null
+                      feedback: ''
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    post:
+      operationId: createSubmission
+      tags: [Submissions]
+      summary: Submit a task response
+      security:
+        - CookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmissionCreate'
+            examples:
+              happyPath:
+                value:
+                  studentId: s1
+                  taskId: t1
+                  content: 'Completed the checklist, forms attached.'
+      responses:
+        '201':
+          description: Submission created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /submissions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/SubmissionId'
+    get:
+      operationId: getSubmission
+      tags: [Submissions]
+      summary: Get a single submission
+      responses:
+        '200':
+          description: The submission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: updateSubmission
+      tags: [Submissions]
+      summary: Mentor review — update status, score, and feedback
+      security:
+        - CookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmissionReview'
+            examples:
+              happyPath:
+                value:
+                  status: approved
+                  score: 92
+                  feedback: 'Great work, well documented.'
+              errorPath:
+                summary: Score above the task's maxScore
+                value:
+                  status: approved
+                  score: 500
+                  feedback: 'Great work.'
+      responses:
+        '200':
+          description: Updated submission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /students/{id}/attendance:
+    parameters:
+      - $ref: '#/components/parameters/StudentId'
+    get:
+      operationId: listAttendanceForStudent
+      tags: [Attendance]
+      summary: List attendance records for a student
+      responses:
+        '200':
+          description: Array of attendance records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AttendanceRecord'
+              examples:
+                happyPath:
+                  value:
+                    - date: '2026-08-01'
+                      status: present
+                    - date: '2026-08-02'
+                      status: late
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: createAttendanceForStudent
+      tags: [Attendance]
+      summary: Record attendance for a student
+      security:
+        - CookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttendanceRecord'
+            examples:
+              happyPath:
+                value:
+                  date: '2026-08-11'
+                  status: present
+      responses:
+        '201':
+          description: Attendance record created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceRecord'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /students/{id}/daily-entries:
+    parameters:
+      - $ref: '#/components/parameters/StudentId'
+    get:
+      operationId: listDailyEntriesForStudent
+      tags: [DailyEntries]
+      summary: List daily journal entries for a student
+      responses:
+        '200':
+          description: Array of daily entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DailyEntry'
+              examples:
+                happyPath:
+                  value:
+                    - id: de1
+                      studentId: s1
+                      date: '2026-08-10'
+                      content: 'Worked on the onboarding checklist and met with my mentor.'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: createDailyEntryForStudent
+      tags: [DailyEntries]
+      summary: Add a daily journal entry
+      security:
+        - CookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DailyEntryCreate'
+            examples:
+              happyPath:
+                value:
+                  date: '2026-08-11'
+                  content: 'Reviewed feedback on my last submission and revised it.'
+      responses:
+        '201':
+          description: Daily entry created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /students/{id}/progress:
+    parameters:
+      - $ref: '#/components/parameters/StudentId'
+    get:
+      operationId: getStudentProgress
+      tags: [Progress]
+      summary: Get a student's monthly progress history
+      responses:
+        '200':
+          description: Array of monthly progress snapshots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MonthlyProgress'
+              examples:
+                happyPath:
+                  value:
+                    - month: M1
+                      attendance: 90
+                      taskScore: 78
+                      completion: 80
+                    - month: M2
+                      attendance: 94
+                      taskScore: 85
+                      completion: 88
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /activity-feed:
+    get:
+      operationId: listActivityFeed
+      tags: [ActivityFeed]
+      summary: List recent activity across the program
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Array of activity feed items, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ActivityFeedItem'
+              examples:
+                happyPath:
+                  value:
+                    - id: a1
+                      type: submission
+                      studentName: Aisha Perera
+                      action: submitted 'Onboarding Checklist'
+                      occurredAt: '2026-08-11T09:12:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+components:
+  securitySchemes:
+    CookieAuth:
+      type: apiKey
+      in: cookie
+      name: irp_token
+
+  parameters:
+    BatchId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+      example: batch-a
+    StudentId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+      example: s1
+    TaskId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+      example: t1
+    SubmissionId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+      example: sub1
+
+  responses:
+    BadRequest:
+      description: The request was malformed or failed validation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            errorPath:
+              summary: Validation failure
+              value:
+                error:
+                  code: VALIDATION_ERROR
+                  message: "body must have required property 'email'"
+                  details:
+                    - field: email
+                      message: is required
+    NotFound:
+      description: The requested resource does not exist
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            errorPath:
+              summary: Unknown id
+              value:
+                error:
+                  code: NOT_FOUND
+                  message: "Student 's999' was not found"
+    Unauthorized:
+      description: Missing or invalid session
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            errorPath:
+              summary: No valid session cookie
+              value:
+                error:
+                  code: UNAUTHORIZED
+                  message: Authentication required
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              example: "body must have required property 'email'"
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field:
+                    type: string
+                  message:
+                    type: string
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: sarah@bistecglobal.com
+        password:
+          type: string
+          format: password
+          example: student123
+
+    AuthUser:
+      type: object
+      required: [id, email, name, role]
+      properties:
+        id:
+          type: string
+          example: u1
+        email:
+          type: string
+          format: email
+          example: sarah@bistecglobal.com
+        name:
+          type: string
+          example: Sarah Johnson
+        role:
+          type: string
+          enum: [admin, student]
+        studentId:
+          type: string
+          description: Present only when role is 'student' — links to the corresponding Student resource.
+          example: s1
+
+    Batch:
+      type: object
+      required: [id, name, label, color]
+      properties:
+        id:
+          type: string
+          example: batch-a
+        name:
+          type: string
+          example: Batch A
+        label:
+          type: string
+          example: 'Batch A: Feb – Jul 2026'
+        color:
+          type: string
+          description: Semantic color token; the frontend maps this to its own Tailwind classes.
+          example: brand-blue
+
+    StudentStatus:
+      type: string
+      enum: [active, inactive, completed]
+
+    Student:
+      type: object
+      required:
+        - id
+        - name
+        - initials
+        - email
+        - batchId
+        - month
+        - attendanceRate
+        - completionRate
+        - avgScore
+        - status
+      properties:
+        id:
+          type: string
+          example: s1
+        name:
+          type: string
+          example: Aisha Perera
+        initials:
+          type: string
+          example: AP
+        email:
+          type: string
+          format: email
+          example: aisha.perera@example.com
+        batchId:
+          type: string
+          example: batch-a
+        month:
+          type: integer
+          minimum: 1
+          example: 3
+        attendanceRate:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 94
+        completionRate:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 88
+        avgScore:
+          type: integer
+          minimum: 0
+          example: 82
+        status:
+          $ref: '#/components/schemas/StudentStatus'
+
+    StudentCreate:
+      type: object
+      required: [name, email, batchId]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        batchId:
+          type: string
+
+    StudentUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        batchId:
+          type: string
+        month:
+          type: integer
+          minimum: 1
+        attendanceRate:
+          type: integer
+          minimum: 0
+          maximum: 100
+        completionRate:
+          type: integer
+          minimum: 0
+          maximum: 100
+        avgScore:
+          type: integer
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/StudentStatus'
+
+    Task:
+      type: object
+      required: [id, title, description, maxScore, weight, countsToEval, dueDate, batchId]
+      properties:
+        id:
+          type: string
+          example: t1
+        title:
+          type: string
+          example: Onboarding Checklist
+        description:
+          type: string
+        maxScore:
+          type: integer
+          minimum: 0
+          example: 100
+        weight:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 20
+        countsToEval:
+          type: boolean
+        dueDate:
+          type: string
+          format: date
+          example: '2026-08-10'
+        batchId:
+          type: string
+          example: batch-a
+
+    TaskCreate:
+      type: object
+      required: [title, description, maxScore, weight, countsToEval, dueDate, batchId]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        maxScore:
+          type: integer
+          minimum: 0
+        weight:
+          type: integer
+          minimum: 0
+          maximum: 100
+        countsToEval:
+          type: boolean
+        dueDate:
+          type: string
+          format: date
+        batchId:
+          type: string
+
+    TaskUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        maxScore:
+          type: integer
+          minimum: 0
+        weight:
+          type: integer
+          minimum: 0
+          maximum: 100
+        countsToEval:
+          type: boolean
+        dueDate:
+          type: string
+          format: date
+        batchId:
+          type: string
+
+    SubmissionStatus:
+      type: string
+      enum: [pending, approved, rejected]
+
+    Submission:
+      type: object
+      required: [id, studentId, taskId, submittedAt, status, score, feedback]
+      properties:
+        id:
+          type: string
+          example: sub1
+        studentId:
+          type: string
+          example: s1
+        taskId:
+          type: string
+          example: t1
+        submittedAt:
+          type: string
+          format: date-time
+          example: '2026-08-03T16:32:00Z'
+        status:
+          $ref: '#/components/schemas/SubmissionStatus'
+        fileUrl:
+          type: [string, 'null']
+        content:
+          type: [string, 'null']
+        score:
+          type: [integer, 'null']
+          minimum: 0
+        feedback:
+          type: string
+
+    SubmissionCreate:
+      type: object
+      required: [studentId, taskId]
+      properties:
+        studentId:
+          type: string
+        taskId:
+          type: string
+        fileUrl:
+          type: string
+        content:
+          type: string
+
+    SubmissionReview:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/SubmissionStatus'
+        score:
+          type: integer
+          minimum: 0
+        feedback:
+          type: string
+
+    AttendanceRecord:
+      type: object
+      required: [date, status]
+      properties:
+        date:
+          type: string
+          format: date
+          example: '2026-08-01'
+        status:
+          type: string
+          enum: [present, late, absent]
+
+    DailyEntry:
+      type: object
+      required: [id, studentId, date, content]
+      properties:
+        id:
+          type: string
+          example: de1
+        studentId:
+          type: string
+          example: s1
+        date:
+          type: string
+          format: date
+          example: '2026-08-10'
+        content:
+          type: string
+
+    DailyEntryCreate:
+      type: object
+      required: [date, content]
+      properties:
+        date:
+          type: string
+          format: date
+        content:
+          type: string
+
+    MonthlyProgress:
+      type: object
+      required: [month, attendance, taskScore, completion]
+      properties:
+        month:
+          type: string
+          example: M1
+        attendance:
+          type: integer
+          minimum: 0
+          maximum: 100
+        taskScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+        completion:
+          type: integer
+          minimum: 0
+          maximum: 100
+
+    ActivityFeedItem:
+      type: object
+      required: [id, type, studentName, action, occurredAt]
+      properties:
+        id:
+          type: string
+          example: a1
+        type:
+          type: string
+          enum: [submission, attendance, task, daily]
+        studentName:
+          type: string
+          example: Aisha Perera
+        action:
+          type: string
+          example: submitted 'Onboarding Checklist'
+        occurredAt:
+          type: string
+          format: date-time
